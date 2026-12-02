@@ -42,26 +42,127 @@ def main():
     dest.parent.mkdir(exist_ok=True)
     dest.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"{as_of} {len(rows)}件 {len(munis)}区市町村 {dest.stat().st_size // 1024}KB")
-    update_sitemap(as_of)
+    generate_muni_pages(munis, rows, as_of)
+    update_sitemap(as_of, munis)
 
 
-def update_sitemap(as_of):
-    """site/sitemap.xml の全URLの lastmod をデータの時点に合わせる。
+def generate_muni_pages(munis, rows, as_of):
+    """区市町村ごとの静的ページを site/muni/<区市町村名>/index.html に作る。
 
-    データが月次で変わるのに lastmod が古いままだと、検索エンジンの
-    再クロール間隔が伸びるため、data.json の生成に連動させる
-    （2026-12-02 追加）。
+    トップの検索は JS 描画で、検索エンジンには機関名が読めなかった。
+    「自立支援医療 ○○区 薬局」のような地名検索の受け皿として、
+    全機関を静的 HTML で出す（2026-12-02 追加）。
     """
-    import re
+    import html
+    from urllib.parse import quote
+
+    base = "https://fumiproject.dev/jiritsu"
+    by_muni = {i: [] for i in range(len(munis))}
+    for r in rows:
+        by_muni[r[1]].append(r)
+    nav = "　".join(
+        f'<a href="../{quote(m)}/">{html.escape(m)}</a>' for m in munis)
+    for idx, muni in enumerate(munis):
+        mrows = by_muni[idx]
+        counts = {k: sum(1 for r in mrows if r[0] == k) for k in KINDS}
+        total = len(mrows)
+        sections = []
+        for kind, label in KINDS.items():
+            items = [r for r in mrows if r[0] == kind]
+            if not items:
+                continue
+            lis = []
+            for r in items:
+                tel = "".join(c for c in r[4] if c.isdigit())
+                phone = (f'　<a href="tel:{tel}">{html.escape(r[4])}</a>'
+                         if r[4] else "")
+                lis.append(f"<li>{html.escape(r[2])}<br>"
+                           f"{html.escape(r[3])}{phone}</li>")
+            sections.append(f"<h2>{label}（{len(items)}件）</h2>\n<ul>\n"
+                            + "\n".join(lis) + "\n</ul>")
+        title = (f"{muni}の自立支援医療（精神通院）の指定薬局・病院・訪問看護"
+                 f"｜全{total}件")
+        desc = (f"東京都{muni}で自立支援医療（精神通院医療）が使える指定機関"
+                f"の一覧です。薬局{counts['yakkyoku']}件・病院・診療所"
+                f"{counts['byouin']}件・訪問看護{counts['houkan']}件"
+                f"（{as_of}時点、東京都福祉局の公開データより）。")
+        page = f"""<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title}</title>
+<meta name="description" content="{desc}">
+<link rel="canonical" href="{base}/muni/{quote(muni)}/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{title}">
+<meta property="og:description" content="{desc}">
+<meta property="og:url" content="{base}/muni/{quote(muni)}/">
+<style>
+body {{ font: 16px/1.8 "Noto Sans JP", system-ui, sans-serif; margin: 0; color: #1a1a1c; }}
+main {{ max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }}
+h1 {{ font-size: 1.5rem; line-height: 1.4; }}
+h2 {{ font-size: 1.15rem; margin: 36px 0 8px; }}
+ul {{ padding-left: 1.2em; }}
+li {{ margin-bottom: 10px; }}
+a {{ color: #0b4fb3; }}
+.meta, footer {{ color: #4d4f55; font-size: 0.92rem; }}
+</style>
+</head>
+<body>
+<main>
+<p><a href="../../">← 自立支援医療の指定機関をさがす（トップ）</a></p>
+<h1>{html.escape(muni)}の自立支援医療（精神通院）の指定機関</h1>
+<p class="meta">{desc}</p>
+<p>このページは静的な一覧です。条件を絞って探す場合は
+<a href="../../">トップの検索</a>を使ってください。</p>
+{chr(10).join(sections)}
+<h2>他の区市町村</h2>
+<p>{nav}</p>
+<footer>
+<p>データ: {as_of}時点 東京都福祉局「指定自立支援医療機関（精神通院医療）一覧」（CC BY 4.0）</p>
+<p><a href="../../about/">このサイトについて</a>　作成: <a href="https://fumiproject.dev/">ZAX</a></p>
+</footer>
+</main>
+</body>
+</html>
+"""
+        dest = ROOT / "site/muni" / muni / "index.html"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(page, encoding="utf-8")
+    print(f"muni pages: {len(munis)}件")
+
+
+def update_sitemap(as_of, munis):
+    """site/sitemap.xml を、固定5ページ＋区市町村ページで組み直す。
+
+    lastmod はデータの時点（as_of）にそろえる。データが月次で変わるのに
+    lastmod が古いままだと再クロール間隔が伸びるため、data.json の生成に
+    連動させる（2026-12-02 追加・同日に区市町村ページ対応）。
+    """
+    from urllib.parse import quote
+
+    base = "https://fumiproject.dev/jiritsu"
+    fixed = [
+        (f"{base}/", "weekly", "1.0"),
+        (f"{base}/about/", "monthly", "0.6"),
+        (f"{base}/osaka/", "monthly", "0.6"),
+        (f"{base}/kyoto/", "monthly", "0.6"),
+        (f"{base}/hamamatsu/", "monthly", "0.6"),
+    ]
+    lines = ['<?xml version="1.0" encoding="UTF-8"?>',
+             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
+    for loc, freq, pr in fixed:
+        lines.append(f"  <url><loc>{loc}</loc><lastmod>{as_of}</lastmod>"
+                     f"<changefreq>{freq}</changefreq><priority>{pr}</priority></url>")
+    for m in munis:
+        lines.append(f"  <url><loc>{base}/muni/{quote(m)}/</loc>"
+                     f"<lastmod>{as_of}</lastmod><changefreq>monthly</changefreq>"
+                     f"<priority>0.7</priority></url>")
+    lines.append("</urlset>")
     path = ROOT / "site/sitemap.xml"
-    if not path.exists():
-        return
-    xml = path.read_text(encoding="utf-8")
-    if "<lastmod>" in xml:
-        xml = re.sub(r"<lastmod>[^<]*</lastmod>", f"<lastmod>{as_of}</lastmod>", xml)
-    xml = re.sub(r"(</loc>)(?!<lastmod>)", rf"\1<lastmod>{as_of}</lastmod>", xml)
-    path.write_text(xml, encoding="utf-8")
-    print(f"sitemap lastmod -> {as_of}")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"sitemap: {len(fixed) + len(munis)} URL, lastmod {as_of}")
 
 
 if __name__ == "__main__":
