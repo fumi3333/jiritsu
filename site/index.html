@@ -425,7 +425,7 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
     <p>データの時点：<span id="asof"></span>　出典：<a href="https://www.fukushi.metro.tokyo.lg.jp/shougai/jigyo/shougaifukushi/iryoshiteijoho_s" target="_blank" rel="noopener">東京都福祉局「指定自立支援医療機関の情報提供（精神通院医療）」</a>（東京都オープンデータ、CC BY 4.0）をもとに、表記をそろえて作成</p>
     <p>東京都は一覧を毎月差し替えています。過去の一覧は <a href="https://github.com/fumi3333/jiritsu" target="_blank" rel="noopener">GitHub（fumi3333/jiritsu）</a> に月ごとに保存し、CSV で公開しています。</p>
     <p>アクセス解析に Microsoft Clarity を使っています（検索欄の文字と検索結果は記録しない設定）。</p>
-    <p><a href="about/">このサイトについて（作った理由・運営者）</a>　<a href="osaka/">大阪市版</a>　作成：<a href="https://fumiproject.dev/">ZAX</a></p>
+    <p><a href="about/">このサイトについて（作った理由・運営者）</a>　<a href="osaka/">大阪市版</a>　<a href="kyoto/">京都市版</a>　<a href="hamamatsu/">浜松市版</a>　作成：<a href="https://fumiproject.dev/">ZAX</a></p>
   </footer>
 </main>
 
@@ -1494,7 +1494,7 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
     const popContent = $("popCardWrap").outerHTML;
     printPaper.innerHTML = `
       <div id="popPrintPaper">
-        <h1 style="font-size:18pt;margin-bottom:16px;text-align:center">患者様向け 窓口案内</h1>
+        <h2 style="font-size:18pt;margin-bottom:16px;text-align:center">患者様向け 窓口案内</h2>
         ${popContent}
         <p style="font-size:9pt;color:#666;margin-top:24px;text-align:center">自立支援医療（精神通院）申請書作成支援サービス（東京都オープンデータ準拠）</p>
       </div>
