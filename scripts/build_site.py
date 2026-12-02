@@ -42,6 +42,26 @@ def main():
     dest.parent.mkdir(exist_ok=True)
     dest.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"{as_of} {len(rows)}件 {len(munis)}区市町村 {dest.stat().st_size // 1024}KB")
+    update_sitemap(as_of)
+
+
+def update_sitemap(as_of):
+    """site/sitemap.xml の全URLの lastmod をデータの時点に合わせる。
+
+    データが月次で変わるのに lastmod が古いままだと、検索エンジンの
+    再クロール間隔が伸びるため、data.json の生成に連動させる
+    （2026-12-02 追加）。
+    """
+    import re
+    path = ROOT / "site/sitemap.xml"
+    if not path.exists():
+        return
+    xml = path.read_text(encoding="utf-8")
+    if "<lastmod>" in xml:
+        xml = re.sub(r"<lastmod>[^<]*</lastmod>", f"<lastmod>{as_of}</lastmod>", xml)
+    xml = re.sub(r"(</loc>)(?!<lastmod>)", rf"\1<lastmod>{as_of}</lastmod>", xml)
+    path.write_text(xml, encoding="utf-8")
+    print(f"sitemap lastmod -> {as_of}")
 
 
 if __name__ == "__main__":
