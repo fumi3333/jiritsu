@@ -3,17 +3,31 @@
 出力: site/data.json
   {"as_of": "YYYY-MM-DD", "kinds": {...}, "munis": [...], "rows": [[kind, muni_idx, name, address, phone, designated_on, code], ...]}
 区市町村ごとに分けず1ファイルにしているのは、選んだ区がサーバーに伝わらないようにするため。
+
+「最新月」は、本体3種（薬局・病院・訪問看護）の CSV が全部そろっている
+一番新しい月とする。取得に失敗して中身の無い月フォルダがあっても、
+その月では作らず、そろっている直近の月で作る（2026-12-02 追加）。
 """
 import csv
 import json
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 KINDS = {"yakkyoku": "薬局", "byouin": "病院・診療所", "houkan": "訪問看護"}
 
 
+def latest_complete_month():
+    months = sorted((p for p in (ROOT / "data/tokyo").iterdir() if p.is_dir()),
+                    reverse=True)
+    for month in months:
+        if all((month / f"{kind}.csv").exists() for kind in KINDS):
+            return month
+    sys.exit("本体3種のCSVがそろっている月が data/tokyo にありません")
+
+
 def main():
-    latest = sorted(p for p in (ROOT / "data/tokyo").iterdir() if p.is_dir())[-1]
+    latest = latest_complete_month()
     rows, munis, as_of = [], [], ""
     for kind in KINDS:
         with open(latest / f"{kind}.csv", encoding="utf-8") as f:
