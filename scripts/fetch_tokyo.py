@@ -52,7 +52,7 @@ LEGACY_SUFFIXES = {
     "byouin": ["seishin_byouin-xlsx-xlsx", "seishin_byouin-2-xlsx", "seishin_byouin-xlsx"],
     "yakkyoku": ["seishin_yakkyoku-xlsx-xlsx", "seishin_yakkyoku-xlsx"],
     "houkan": ["seishin_houkan-xlsx-xlsx", "seishin_houkan-xlsx-xlsx-1", "seishin_houkan-xlsx"],
-    "shinki_byouin": ["byouinshinki-xls-xls", "byouinshinki-xls-1"],
+    "shinki_byouin": ["byouinshinki-xls-xls", "byouinshinki-xls-1", "byouinshinki-xls", "byouinshinki-2-xls"],
     "shinki_yakkyoku": ["yakkyokushinki-xlsx-xlsx", "yakkyokushinki-xlsx-1"],
     "shinki_houkan": ["houkanshinki-xls-xls", "houkanshinki-xls-1"],
 }
@@ -83,6 +83,15 @@ def wareki_to_iso(s):
     return datetime.date(ERA[m.group(1)] + year, int(m.group(3)), int(m.group(4))).isoformat()
 
 
+def code7(v, kind):
+    """医療機関コードは7桁。病院と薬局は都の Excel で数値になっていて先頭の0が落ちるので、7桁に戻す。
+
+    訪問看護は7で始まるコードなので、桁が足りなくても補わない（都の表記のまま残す）。
+    """
+    s = str(int(v)) if isinstance(v, float) else str(v).strip()
+    return s.zfill(7) if s.isdigit() and kind != "houkan" else s
+
+
 def read_rows(blob):
     if blob[:2] == b"PK":
         ws = openpyxl.load_workbook(io.BytesIO(blob), read_only=True, data_only=True).worksheets[0]
@@ -98,7 +107,7 @@ def normalize(rows, kind, as_of, url):
             continue
         muni = str(r[4] or "").strip()
         out.append({
-            "code": str(int(r[1])) if isinstance(r[1], float) else str(r[1]).strip(),
+            "code": code7(r[1], kind),
             "name": str(r[2] or "").replace("　", " ").strip(),
             "postal_code": str(r[3] or "").strip(),
             "municipality": re.sub(r"^\d+", "", muni),

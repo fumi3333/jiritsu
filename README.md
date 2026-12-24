@@ -11,11 +11,15 @@
 | `data/tokyo/YYYY-MM/byouin.csv` | 病院・診療所 |
 | `data/tokyo/YYYY-MM/yakkyoku.csv` | 薬局 |
 | `data/tokyo/YYYY-MM/houkan.csv` | 訪問看護事業者等 |
+| `data/tokyo/changes.csv` | 前の月と比べて、増えた所・外れた所・名称や所在地が変わった所 |
 | `data/raw/tokyo/YYYY-MM/` | 東京都が配っている元ファイル（新規指定・廃止の一覧を含む） |
 
 - 保存しているのは 2026年4月1日時点の版から。それより前の版は、東京都のページから取得できませんでした
 - GitHub Actions で毎日確認し、中身が変わった時だけコミットします
 - CSV の列：`code, name, postal_code, municipality, address, phone, designated_on, renewed_on, kind, as_of, source_url`。日付は和暦から西暦（YYYY-MM-DD）に変換しています
+- 病院と薬局の `code` は7桁です。都の Excel では先頭の0が落ちているため、7桁に戻しています（2026年12月25日に全部の月で直しました）
+- 訪問看護には、都の一覧の中で同じコードが2行ずつ載っている所が2つ、6桁のコードが1つあります。都の表記のまま残しています
+- `changes.csv` はコードで比べています。運営者の変更などでコードが変わると「外れた」と「増えた」の両方に出るため、「外れた」は閉院や閉店を意味しません
 - 医療機関の評価や順位は付けていません。一覧をそのまま保存しているだけです
 
 ## 出典

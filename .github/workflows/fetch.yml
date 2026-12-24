@@ -18,6 +18,7 @@ jobs:
           python-version: "3.12"
       - run: pip install openpyxl xlrd
       - run: python scripts/fetch_tokyo.py
+      - run: python scripts/build_changes.py
       - run: python scripts/build_site.py
       - name: 変わっていたらコミット
         run: |

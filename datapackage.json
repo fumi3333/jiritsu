@@ -20,7 +20,7 @@
     "encoding": "utf-8",
     "schema": {
       "fields": [
-        { "name": "code", "type": "string", "description": "東京都の一覧にある医療機関コード" },
+        { "name": "code", "type": "string", "description": "医療機関コード。病院と薬局は、都の Excel で落ちている先頭の0を補って7桁にしている" },
         { "name": "name", "type": "string", "description": "名称" },
         { "name": "postal_code", "type": "string" },
         { "name": "municipality", "type": "string", "description": "区市町村名（東京都の一覧の番号は外している）" },
@@ -31,6 +31,23 @@
         { "name": "kind", "type": "string", "description": "byouin=病院・診療所 / yakkyoku=薬局 / houkan=訪問看護事業者等" },
         { "name": "as_of", "type": "date", "description": "東京都の一覧の時点" },
         { "name": "source_url", "type": "string", "description": "取得元ファイルの URL" }
+      ]
+    }
+  }, {
+    "name": "changes",
+    "path": "data/tokyo/changes.csv",
+    "format": "csv",
+    "encoding": "utf-8",
+    "schema": {
+      "fields": [
+        { "name": "as_of", "type": "date", "description": "比べた新しい方の一覧の時点" },
+        { "name": "kind", "type": "string" },
+        { "name": "change", "type": "string", "description": "増えた / 外れた / 名称が変わった / 所在地が変わった。外れた は閉院・閉店を意味しない" },
+        { "name": "code", "type": "string" },
+        { "name": "name", "type": "string" },
+        { "name": "municipality", "type": "string" },
+        { "name": "address", "type": "string" },
+        { "name": "before", "type": "string", "description": "名称・所在地が変わったときの前の値" }
       ]
     }
   }]
