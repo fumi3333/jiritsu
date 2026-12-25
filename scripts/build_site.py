@@ -2,7 +2,8 @@
 
 出力: site/data.json
   {"as_of": "YYYY-MM-DD", "kinds": {...}, "munis": [...], "rows": [[kind, muni_idx, name, address, phone, designated_on, code], ...],
-   "gone": [[kind, name, municipality, 載らなくなった月, 続きとみられる所の名前, その所在地は同じか], ...]}
+   "gone": [[kind, name, municipality, 載らなくなった月, 続きとみられる所の名前, その所在地は同じか], ...],
+   "renamed": [[kind, code, 前の名前, 今の名前で載り始めた月], ...]}
 区市町村ごとに分けず1ファイルにしているのは、選んだ区がサーバーに伝わらないようにするため。
 
 「最新月」は、本体3種（薬局・病院・訪問看護）の CSV が全部そろっている
@@ -71,6 +72,23 @@ def load_gone(rows, munis):
     return list(gone.values())
 
 
+def load_renamed(rows):
+    """名前が変わった病院・薬局。前の名前で探した人にも、今の名前の所が出るようにする。
+
+    前の名前が今の名前に含まれるもの（前に法人名が付いただけ等）は、今の検索で見つかるので入れない。
+    """
+    now = {(r[0], r[6].zfill(7)): squash(r[2]) for r in rows}
+    out = {}
+    with open(ROOT / "data/tokyo/changes.csv", encoding="utf-8", newline="") as f:
+        for c in csv.DictReader(f):
+            key = c["kind"], c["code"]
+            if c["change"] != "名称が変わった" or c["kind"] == "houkan" or key not in now:
+                continue
+            if squash(c["before"]) not in now[key]:
+                out[*key, squash(c["before"])] = [*key, c["before"], c["as_of"][:7]]
+    return list(out.values())
+
+
 def main():
     latest = latest_complete_month()
     rows, munis, as_of = [], [], ""
@@ -83,7 +101,7 @@ def main():
                 rows.append([kind, munis.index(r["municipality"]), r["name"], r["address"],
                              r["phone"], r["designated_on"], r["code"]])
     out = {"as_of": as_of, "kinds": KINDS, "munis": munis, "rows": rows,
-           "gone": load_gone(rows, munis)}
+           "gone": load_gone(rows, munis), "renamed": load_renamed(rows)}
     dest = ROOT / "site/data.json"
     dest.parent.mkdir(exist_ok=True)
     dest.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
