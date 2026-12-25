@@ -1,7 +1,8 @@
 """data/tokyo の最新月から、画面用の JSON を作る。
 
 出力: site/data.json
-  {"as_of": "YYYY-MM-DD", "kinds": {...}, "munis": [...], "rows": [[kind, muni_idx, name, address, phone, designated_on, code], ...]}
+  {"as_of": "YYYY-MM-DD", "kinds": {...}, "munis": [...], "rows": [[kind, muni_idx, name, address, phone, designated_on, code], ...],
+   "gone": [[kind, name, municipality, 載らなくなった月, 続きとみられる所の名前, その所在地は同じか], ...]}
 区市町村ごとに分けず1ファイルにしているのは、選んだ区がサーバーに伝わらないようにするため。
 
 「最新月」は、本体3種（薬局・病院・訪問看護）の CSV が全部そろっている
@@ -11,6 +12,7 @@
 import csv
 import json
 import sys
+import unicodedata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -26,6 +28,49 @@ def latest_complete_month():
     sys.exit("本体3種のCSVがそろっている月が data/tokyo にありません")
 
 
+def squash(s):
+    s = "".join(unicodedata.normalize("NFKC", s).split())
+    return "".join("-" if c in "－−‐―" else c for c in s).lower()
+
+
+def load_gone(rows, munis):
+    """一覧から外れた病院・薬局。名前で探した人に、いつの一覧から無いかを伝えるために使う。
+
+    外れた所の半分近くは、同じ名前のまま新しいコードで載り直している。
+    今の一覧に同じ区市町村・同じ名前であるものは「載っていない」と言うと誤りなので除く。
+    訪問看護は画面の検索の対象ではないので入れない。
+    """
+    with open(ROOT / "data/tokyo/changes.csv", encoding="utf-8", newline="") as f:
+        changes = list(csv.DictReader(f))
+    codes = {(r[0], r[6].zfill(7)) for r in rows}
+    names = {(r[0], munis[r[1]], squash(r[2])) for r in rows}
+    added = {(c["kind"], c["code"]) for c in changes if c["change"] == "増えた"}
+    at = {}
+    for r in rows:
+        at.setdefault((r[0], squash(r[3])), []).append(r)
+    gone = {}
+    for c in changes:
+        kind, name = c["kind"], squash(c["name"])
+        if c["change"] != "外れた" or kind == "houkan":
+            continue
+        if (kind, c["code"]) in codes or (kind, c["municipality"], name) in names:
+            continue
+        here = at.get((kind, squash(c["address"])), [])
+        if any(name in squash(r[2]) for r in here):
+            continue  # 法人名が付いただけなら、今の検索で見つかる
+        new = [r[2] for r in here if (kind, r[6].zfill(7)) in added]
+        # 名前の頭の法人名が取れて載り直した所（所在地が変わったものもある）
+        short = [r for r in rows if r[0] == kind and munis[r[1]] == c["municipality"]
+                 and name.endswith(squash(r[2]))
+                 and any(w in name[:-len(squash(r[2]))] for w in ("法人", "会社"))]
+        if len(short) == 1:
+            new = [short[0][2]]
+        gone[kind, c["municipality"], name] = [kind, c["name"], c["municipality"], c["as_of"][:7],
+                                               new[0] if len(new) == 1 else "",
+                                               int(any(r[2] in new for r in here))]
+    return list(gone.values())
+
+
 def main():
     latest = latest_complete_month()
     rows, munis, as_of = [], [], ""
@@ -37,11 +82,12 @@ def main():
                     munis.append(r["municipality"])
                 rows.append([kind, munis.index(r["municipality"]), r["name"], r["address"],
                              r["phone"], r["designated_on"], r["code"]])
-    out = {"as_of": as_of, "kinds": KINDS, "munis": munis, "rows": rows}
+    out = {"as_of": as_of, "kinds": KINDS, "munis": munis, "rows": rows,
+           "gone": load_gone(rows, munis)}
     dest = ROOT / "site/data.json"
     dest.parent.mkdir(exist_ok=True)
     dest.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"{as_of} {len(rows)}件 {len(munis)}区市町村 {dest.stat().st_size // 1024}KB")
+    print(f"{as_of} {len(rows)}件 外れた所{len(out['gone'])}件 {len(munis)}区市町村 {dest.stat().st_size // 1024}KB")
     generate_muni_pages(munis, rows, as_of)
     update_sitemap(as_of, munis)
 
